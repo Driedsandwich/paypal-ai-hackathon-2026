@@ -137,6 +137,12 @@ function nudge(input: { invoices?: Array<Record<string, unknown>> }): FakeReplyV
   });
 }
 
+/** The seller's note agrees to a refund: it names one and does not refuse it in the same sentence. */
+function offersRefund(notes: string): boolean {
+  const refused = /\b(?:no|not|never|cannot|can['’]?t|won['’]?t|don['’]?t|refuse|without)\b.*\brefund|\brefund.*\b(?:not|impossible|denied|refused)\b|返金.*(?:しかね|でき(?:ない|ません)|しない|しません|不可|お断り)/i;
+  return notes.split(/[.!?。！？\n]+/).some((s) => /refund|返金/i.test(s) && !refused.test(s));
+}
+
 function evidence(input: Record<string, any>): FakeReplyValue {
   const d = input.dispute ?? {};
   const inv = input.invoice;
@@ -149,7 +155,7 @@ function evidence(input: Record<string, any>): FakeReplyValue {
   const missing: string[] = [];
   if (!tr) missing.push("Tracking number and carrier for the shipment");
   if (!inv) missing.push("The invoice or order this dispute is about");
-  const wantsRefund = typeof input.seller_notes === "string" && /refund|返金/i.test(input.seller_notes);
+  const wantsRefund = typeof input.seller_notes === "string" && offersRefund(input.seller_notes);
   const action = wantsRefund ? "accept_claim" : !tr || !inv ? "needs_seller_input" : d.dispute_life_cycle_stage === "INQUIRY" ? "send_message" : "provide_evidence";
   return json({
     summary: `[offline demo] Dispute ${d.dispute_id}${d.reason ? ` (${d.reason})` : ""}${d.amount ? ` for ${d.amount.value} ${d.amount.currency_code}` : ""}. ${tr ? `The item was shipped with ${tr.carrier} (tracking ${tr.tracking_number}).` : "No shipment information was provided."}`,

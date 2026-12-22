@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { Component, useState, type ReactNode } from "react";
 import { SEAL_GLYPH } from "./seal-glyph";
 import { addMoney, api, ApiError, itemPlusShipping, money, providerLabel, type Journey, type Money, type Proposal } from "./api";
 
@@ -48,6 +48,30 @@ export function useAction<A extends unknown[], T>(fn: (...args: A) => Promise<T>
     }
   };
   return { run, busy, error, clear: () => setError(null) };
+}
+
+/**
+ * Keeps the rest of the app usable when a view that is loaded on demand cannot be fetched or fails.
+ * A failed import() is remembered by the browser, so the way back is a page reload.
+ */
+export class LoadBoundary extends Component<{ what: string; children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  override render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="error" role="alert">
+        <Icon name="alert" />
+        <div>
+          <strong>{this.props.what} could not be loaded.</strong>
+          <p>Check your connection and reload the page. The other tabs still work.</p>
+          <button className="btn btn-outline" onClick={() => window.location.reload()}>Reload the page</button>
+        </div>
+      </div>
+    );
+  }
 }
 
 // ---------- Icons: thin line icons (A1 style), decorative ----------

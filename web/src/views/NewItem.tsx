@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, money, type GeneratedBy } from "../api";
 import { go, type ViewProps } from "../App";
 import { ErrorBox, Icon, ModelChip, useAction } from "../components";
@@ -38,9 +38,21 @@ export function NewItemView({ health, refresh }: ViewProps) {
     api.get<Array<{ key: string; item: JpItem }>>("/api/demo/items").then(setSamples, () => setSamples([]));
   }, []);
 
+  /** A drafted listing describes the item and country it was drafted for: any change needs a new draft. */
+  const edits = useRef(0);
+  const edited = () => {
+    edits.current += 1;
+    setListing(null);
+  };
+  const editItem = (next: JpItem) => {
+    setItem(next);
+    edited();
+  };
   const draft = useAction(async () => {
     const clean = { ...item, ...(item.weight_g ? {} : { weight_g: undefined }), ...(item.category ? {} : { category: undefined }) };
+    const at = edits.current;
     const l = await api.post<Listing>("/api/listings/draft", { item: clean, country });
+    if (at !== edits.current) return; // edited while drafting: this listing is already stale
     setListing(l);
     setPrice({ currency_code: "USD", value: l.price.usd });
     await refresh();
@@ -76,7 +88,7 @@ export function NewItemView({ health, refresh }: ViewProps) {
         <div className="samples" role="group" aria-label="Sample items">
           <span className="muted">Samples:</span>
           {samples.map((s) => (
-            <button key={s.key} className="btn btn-ghost btn-small jp" onClick={() => { setItem({ ...EMPTY, ...s.item }); setListing(null); }}>
+            <button key={s.key} className="btn btn-ghost btn-small jp" onClick={() => editItem({ ...EMPTY, ...s.item })}>
               {s.item.title_ja}
             </button>
           ))}
@@ -86,20 +98,20 @@ export function NewItemView({ health, refresh }: ViewProps) {
       <section className="sheet" aria-label="Item in Japanese">
         <label className="field">
           <span>商品名 Title (Japanese)</span>
-          <input className="jp" value={item.title_ja} maxLength={200} onChange={(e) => setItem({ ...item, title_ja: e.target.value })} />
+          <input className="jp" value={item.title_ja} maxLength={200} onChange={(e) => editItem({ ...item, title_ja: e.target.value })} />
         </label>
         <label className="field">
           <span>説明 Description (Japanese)</span>
-          <textarea className="jp" value={item.description_ja} maxLength={4000} onChange={(e) => setItem({ ...item, description_ja: e.target.value })} />
+          <textarea className="jp" value={item.description_ja} maxLength={4000} onChange={(e) => editItem({ ...item, description_ja: e.target.value })} />
         </label>
         <div className="field-row">
           <label className="field">
             <span>価格 Price (JPY)</span>
-            <input type="number" inputMode="numeric" min={1} value={item.price_jpy || ""} onChange={(e) => setItem({ ...item, price_jpy: Number(e.target.value) })} />
+            <input type="number" inputMode="numeric" min={1} value={item.price_jpy || ""} onChange={(e) => editItem({ ...item, price_jpy: Number(e.target.value) })} />
           </label>
           <label className="field">
             <span>状態 Condition</span>
-            <select value={item.condition ?? ""} onChange={(e) => setItem({ ...item, ...(e.target.value ? { condition: e.target.value } : { condition: undefined }) })}>
+            <select value={item.condition ?? ""} onChange={(e) => editItem({ ...item, ...(e.target.value ? { condition: e.target.value } : { condition: undefined }) })}>
               <option value="">—</option>
               <option value="new">New</option>
               <option value="handmade">Handmade</option>
@@ -110,11 +122,11 @@ export function NewItemView({ health, refresh }: ViewProps) {
           </label>
           <label className="field">
             <span>重さ Weight (g)</span>
-            <input type="number" inputMode="numeric" min={1} value={item.weight_g ?? ""} onChange={(e) => setItem({ ...item, ...(e.target.value ? { weight_g: Number(e.target.value) } : { weight_g: undefined }) })} />
+            <input type="number" inputMode="numeric" min={1} value={item.weight_g ?? ""} onChange={(e) => editItem({ ...item, ...(e.target.value ? { weight_g: Number(e.target.value) } : { weight_g: undefined }) })} />
           </label>
           <label className="field">
             <span>Buyer country</span>
-            <select value={country} onChange={(e) => setCountry(e.target.value)}>
+            <select value={country} onChange={(e) => { setCountry(e.target.value); edited(); }}>
               {health.countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
             </select>
           </label>

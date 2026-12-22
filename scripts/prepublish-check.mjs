@@ -90,16 +90,33 @@ function isBinary(buf) {
   return false;
 }
 
+function scanBuffer(file, buf, rules) {
+  return isBinary(buf) ? [] : scanText(buf.toString("utf8"), rules).map((f) => ({ file, ...f }));
+}
+
+/** A file nobody looked at must not count as clean. */
+function tooLarge(file) {
+  return { file, line: 0, rule: "too-large-to-scan", preview: `over ${MAX_FILE_BYTES / 1024 / 1024} MB, not checked` };
+}
+
+/** Files whose staged content differs from the working copy: git publishes the staged one, so scan that too. */
+export function scanStaged(root, rules = BUILTIN_RULES) {
+  const out = execFileSync("git", ["diff", "--name-only", "--no-renames", "-z"], { cwd: root, encoding: "utf8" });
+  return out.split("\0").filter(Boolean).flatMap((file) => {
+    const size = Number(execFileSync("git", ["cat-file", "-s", `:${file}`], { cwd: root, encoding: "utf8" }));
+    if (size > MAX_FILE_BYTES) return [tooLarge(file)];
+    return scanBuffer(file, execFileSync("git", ["cat-file", "blob", `:${file}`], { cwd: root, maxBuffer: MAX_FILE_BYTES + 1 }), rules);
+  });
+}
+
 /** Scans files (paths relative to root). Returns [{ file, line, rule, preview }]. */
 export function scanFiles(files, root, rules = BUILTIN_RULES) {
   const findings = [];
   for (const file of files) {
     const abs = path.join(root, file);
     if (!existsSync(abs) || !statSync(abs).isFile()) continue;
-    if (statSync(abs).size > MAX_FILE_BYTES) continue;
-    const buf = readFileSync(abs);
-    if (isBinary(buf)) continue;
-    for (const f of scanText(buf.toString("utf8"), rules)) findings.push({ file, ...f });
+    if (statSync(abs).size > MAX_FILE_BYTES) findings.push(tooLarge(file));
+    else findings.push(...scanBuffer(file, readFileSync(abs), rules));
   }
   return findings;
 }
@@ -119,7 +136,7 @@ export function run(cwd = process.cwd()) {
   const root = execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd, encoding: "utf8" }).trim();
   const files = listTrackedFiles(root);
   const { rules, localCount } = loadRules(root);
-  const findings = scanFiles(files, root, rules);
+  const findings = [...scanFiles(files, root, rules), ...scanStaged(root, rules)];
   console.log(`prepublish-check: scanned ${files.length} tracked files with ${rules.length} rules (${localCount} local).`);
   if (files.includes(LOCAL_PATTERNS_FILE)) {
     findings.push({ file: LOCAL_PATTERNS_FILE, line: 0, rule: "local-patterns-file-tracked", preview: "must not be committed" });

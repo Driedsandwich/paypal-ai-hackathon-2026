@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { api, providerLabel, type Health, type JourneysData } from "./api";
-import { ErrorBox, Icon, Seal } from "./components";
+import { ErrorBox, Icon, LoadBoundary, Seal } from "./components";
 import { ApprovalsView } from "./views/Approvals";
 import { DisputesView } from "./views/Disputes";
 import { JourneysView } from "./views/Journeys";
@@ -158,9 +158,11 @@ export function App() {
         {route.view === "new" && <NewItemView {...props} />}
         {route.view === "disputes" && <DisputesView {...props} />}
         {route.view === "insights" && (
-          <Suspense fallback={<p className="loading" aria-busy="true">Loading Insights…</p>}>
-            <InsightsView {...props} />
-          </Suspense>
+          <LoadBoundary what="Insights">
+            <Suspense fallback={<p className="loading" aria-busy="true">Loading Insights…</p>}>
+              <InsightsView {...props} />
+            </Suspense>
+          </LoadBoundary>
         )}
         {route.view === "tools" && <ToolsView {...props} />}
       </main>
