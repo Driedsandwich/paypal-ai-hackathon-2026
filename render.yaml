@@ -56,7 +56,7 @@ services:
       - key: AI_FALLBACK_PROVIDER
         value: google
       - key: AI_FALLBACK_MODEL
-        value: gemini-3.5-flash
+        value: gemini-3.5-flash-lite
       - key: AI_FALLBACK_DAILY_CAP
         value: "300"
       - key: AI_MAX_OUTPUT_TOKENS
