@@ -54,7 +54,11 @@ export function ToolsView({ health, refresh }: ViewProps) {
         </div>
         <label className="field">
           <span className="sr-only">Message</span>
-          <input value={input} maxLength={4000} placeholder="Message Okuri…" onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && input.trim()) void send.run(); }} />
+          <input value={input} maxLength={4000} placeholder="Message Okuri…" onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => {
+            // Enter also confirms a Japanese IME conversion (Safari reports that one as keyCode 229): not a send.
+            if (e.key !== "Enter" || e.nativeEvent.isComposing || e.keyCode === 229) return;
+            if (!send.busy && input.trim()) void send.run();
+          }} />
         </label>
         <div className="decision">
           <button className="btn btn-primary" disabled={send.busy || !input.trim()} onClick={() => void send.run()}>{send.busy ? "Thinking…" : "Send"}</button>

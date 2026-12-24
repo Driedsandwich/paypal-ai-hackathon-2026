@@ -446,7 +446,7 @@ export function otherEvidenceFallback(payload: ProvideEvidencePayload): ProvideE
 /** Amounts written in a text: next to a currency sign or code, or with two decimals. */
 // Only real currency codes count ("EMS 3 days" is not an amount).
 const CODES = PAYPAL_CURRENCIES.join("|");
-const AMOUNT = new RegExp(`(?:US\\$|\\$|€|£|¥|\\b(?:${CODES})\\b)\\s?(\\d[\\d,]*(?:\\.\\d+)?)|(\\d[\\d,]*(?:\\.\\d+)?)\\s?(?:\\b(?:${CODES})\\b|dollars?\\b|yen\\b)|\\b(\\d[\\d,]*\\.\\d{2})\\b`, "g");
+const AMOUNT = new RegExp(`(?:US\\$|\\$|€|£|¥|\\b(?:${CODES}))\\s?(\\d[\\d,]*(?:\\.\\d+)?)|(\\d[\\d,]*(?:\\.\\d+)?)\\s?(?:(?:${CODES})\\b|dollars?\\b|euros?\\b|yen\\b)|\\b(\\d[\\d,]*\\.\\d{2})\\b`, "g");
 
 /** The amounts in a text, in hundredths (so 80, 80.00 and 80.0 compare equal). */
 export function amountsIn(text: string): number[] {

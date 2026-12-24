@@ -11,6 +11,8 @@ export const ADDRESS_PLACEHOLDER = "[address removed]";
 const D = "[0-9０-９]"; // ASCII and full-width digits
 const SEP = "[\\s.\\-‐‑–－ー]"; // separators, incl. full-width hyphen and the long vowel mark often typed for it
 
+const INLINE_SEP = "[ \\u00a0\\u3000.\\-‐‑–－]"; // like SEP, but never a line break
+
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
 
 /** Phone candidates; each match is kept only if its digit count fits the pattern. */
@@ -23,9 +25,10 @@ const PHONES: Array<{ re: RegExp; min: number; max: number }> = [
   { re: new RegExp(`\\([0０]${D}{1,4}\\)${SEP}?${D}{1,4}${SEP}${D}{4}`, "g"), min: 10, max: 11 },
   // Japan mobile without separators: 09012345678
   { re: new RegExp(`(?<![0-9０-９])[0０][7-9７-９][0０]${D}{8}(?![0-9０-９])`, "g"), min: 11, max: 11 },
-  // North America: (555) 123-4567, 555-123-4567, 555.123.4567
+  // North America: (555) 123-4567, 555-123-4567, 555.123.4567, 1 555 123 4567 (spaces stay on one line)
   { re: new RegExp(`\\(${D}{3}\\)${SEP}?${D}{3}${SEP}${D}{4}`, "g"), min: 10, max: 10 },
   { re: new RegExp(`(?<![0-9０-９])${D}{3}[.\\-]${D}{3}[.\\-]${D}{4}(?![0-9０-９])`, "g"), min: 10, max: 10 },
+  { re: new RegExp(`(?<![0-9０-９])(?:[1１]${INLINE_SEP})?[2-9２-９]${D}{2}${INLINE_SEP}${D}{3}${INLINE_SEP}${D}{4}(?![0-9０-９])`, "g"), min: 10, max: 11 },
 ];
 
 /** "phone: 5551234567", "TEL 0312345678", "電話番号：...": the number after a phone keyword. */

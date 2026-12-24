@@ -440,12 +440,12 @@ const ROUTES: Route[] = [
           ...(daysSince(inv.detail?.invoice_date, now) !== undefined ? { days_outstanding: daysSince(inv.detail?.invoice_date, now)! } : {}),
           item_names: (inv.items ?? []).map((i) => i.name).slice(0, 20),
         }));
-      const { reminders, generated_by } = await deps.agent.nudgeUnpaid(unpaid);
       if (unpaid.length) {
         deps.proposals.assertRoom(unpaid.length, limitKey(ctx.address));
         deps.limits.checkProposals(ctx.session, limitKey(ctx.address), unpaid.length);
         ctx.startAi();
       }
+      const { reminders, generated_by } = await deps.agent.nudgeUnpaid(unpaid);
       const numbers = new Map(unpaid.map((u) => [u.invoice_id, u.invoice_number]));
       const proposals = reminders.map((r) =>
         propose(ctx, "send_invoice_reminder", `Send PayPal's standard reminder for invoice ${numbers.get(r.invoice_id) ?? r.invoice_id}`, r.payload, r.copy_for_dm, deps.sales.byInvoice(r.invoice_id)?.id),
