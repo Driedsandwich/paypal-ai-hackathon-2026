@@ -327,7 +327,7 @@ See `.env.example`. Never commit `.env`. All are optional.
 | `PAYPAL_WEBHOOK_ID` | ID of the webhook registered for the app; required to verify webhook signatures. |
 | `PAYMENT_PATH` | `invoice` (default, Invoicing v2) or `order` (Orders v2 payment links). |
 | `AI_PROVIDER` | `anthropic`, `google`, `openai` or `fake`. Empty means `fake` (offline, rule-based). |
-| `AI_MODEL` | Model id. Defaults: `claude-opus-5-5` (anthropic), `gemini-3.5-flash` (google), `gpt-5.4-mini` (openai). |
+| `AI_MODEL` | Model id. Defaults: `claude-opus-5-5` (anthropic), `gemini-3.5-flash-lite` (google), `gpt-5.4-mini` (openai). |
 | `AI_API_KEY` | API key for the chosen AI provider. |
 | `AI_FALLBACK_PROVIDER` | Optional second provider (`anthropic`, `google`, `openai`), used automatically when the primary fails, times out, is cut off by the output cap, or its daily budget is used up. Empty = no fallback. |
 | `AI_FALLBACK_MODEL` | Model id for the fallback (default: that provider's default). |
@@ -402,6 +402,17 @@ results) **after redaction**: email addresses, phone numbers and street-address-
 replaced by placeholders such as `[phone removed]` before any model call. Buyer email
 addresses from PayPal records are never sent, and the chat agent picks buyers by alias (*Demo
 buyer 1*). The redaction is pattern-based: names and unusual formats can slip through.
+
+**Gemini's free tier.** The hosted demo's fallback uses the unpaid quota of the Gemini API. Under
+[Google's terms](https://ai.google.dev/gemini-api/terms#unpaid-services) Google may use text sent
+there to improve its products, and people may read it, so do not type personal or confidential
+details; the app says so next to the fields the AI reads. The same terms allow only the paid
+tier for apps offered to users in the European Economic Area, Switzerland or the United Kingdom:
+use a paid key (or no Google provider) if you run Okuri for them.
+
+**Without the AI.** "Write the English myself" on the New item page (API: `note` in
+`POST /api/invoices/prepare`) bills a buyer with the seller's own title and note. No model is
+called, so it works while the AI is slow, down or out of quota.
 
 Every model answer must be JSON matching a schema (validated with zod, one retry). The
 seller approves every action that reaches PayPal or a buyer. AI routes have a per-address

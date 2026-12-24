@@ -355,6 +355,19 @@ export function ProposalOutcome({ proposal }: { proposal: Proposal }) {
   );
 }
 
+/** Where free text goes, next to the fields that are sent to a model. Nothing with the offline AI. */
+export function AiPrivacyNote({ ai }: { ai: { provider: string; fallback?: { provider: string } } }) {
+  if (ai.provider === "fake") return null;
+  const providers = [ai.provider, ...(ai.fallback && ai.fallback.provider !== ai.provider ? [ai.fallback.provider] : [])];
+  return (
+    <p className="muted small">
+      The AI reads what you type here ({providers.map(providerLabel).join(", or ")}).
+      {providers.includes("google") && " Text sent to Gemini may be used by Google to improve its products, and people may read it."}
+      {" "}Leave out names, addresses and other personal details.
+    </p>
+  );
+}
+
 export function ModelChip({ by }: { by?: { provider: string; model?: string | null; fallback_from?: { provider: string; reason: string } } }) {
   if (!by) return null;
   const title = `${by.model ?? by.provider}${by.fallback_from ? ` (answered because ${providerLabel(by.fallback_from.provider)} could not: ${by.fallback_from.reason.replace(/_/g, " ")})` : ""}`;

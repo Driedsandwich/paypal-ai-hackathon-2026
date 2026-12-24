@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { api, money, type Journey, type Money, type Proposal } from "../api";
 import { go, type ViewProps } from "../App";
-import { CopyForDm, DecisionButtons, ErrorBox, Icon, ModelChip, PayloadDetails, ProposalOutcome, useAction } from "../components";
+import { AiPrivacyNote, CopyForDm, DecisionButtons, ErrorBox, Icon, ModelChip, PayloadDetails, ProposalOutcome, useAction } from "../components";
 
 interface DisputeRow {
   dispute_id: string;
@@ -123,13 +123,13 @@ export function DisputesView({ health, data, refresh, route }: ViewProps) {
         )}
       </section>
       <section className="inbox-detail" aria-label="Dispute">
-        {selectedId ? <DisputeCase key={selectedId} disputeId={selectedId} journey={saleOf.get(selectedId)} refresh={refresh} reloadList={() => void load.run()} /> : <p className="empty-note">Select a dispute.</p>}
+        {selectedId ? <DisputeCase key={selectedId} ai={health.ai} disputeId={selectedId} journey={saleOf.get(selectedId)} refresh={refresh} reloadList={() => void load.run()} /> : <p className="empty-note">Select a dispute.</p>}
       </section>
     </div>
   );
 }
 
-function DisputeCase({ disputeId, journey, refresh, reloadList }: { disputeId: string; journey?: Journey; refresh: () => Promise<void>; reloadList: () => void }) {
+function DisputeCase({ ai, disputeId, journey, refresh, reloadList }: { ai: ViewProps["health"]["ai"]; disputeId: string; journey?: Journey; refresh: () => Promise<void>; reloadList: () => void }) {
   const [detail, setDetail] = useState<DisputeDetail | null>(null);
   const [form, setForm] = useState({
     invoice_id: journey?.invoice_id ?? "",
@@ -224,6 +224,7 @@ function DisputeCase({ disputeId, journey, refresh, reloadList }: { disputeId: s
           <label className="field"><span>Shipped on (YYYY-MM-DD)</span><input value={form.shipped_date} onChange={set("shipped_date")} /></label>
         </div>
         <label className="field"><span>Notes for the AI (Japanese or English)</span><textarea value={form.seller_notes} maxLength={2000} onChange={set("seller_notes")} /></label>
+        <AiPrivacyNote ai={ai} />
         <div className="decision">
           {detail?.allowed_actions.accept_claim.allowed && (
             <button className="btn btn-outline" disabled={acceptClaim.busy} onClick={() => void acceptClaim.run()}>Prepare: accept claim and refund…</button>

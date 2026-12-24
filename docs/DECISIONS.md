@@ -591,3 +591,15 @@ approve, PayPal sent the invoice).
     the list rows, and a listed case without them is read by id (cached; at most
     `MAX_DISPUTE_FILL_READS` = 2 per page load, each at most once per 10 minutes) so it links
     on its own. Test: the list fixture can carry the real buyer-only shape.
+85. **Listing drafts timed out on the hosted demo (2026-12-24).** The primary's credit had run
+    out, so every draft went to the fallback, which hit its 30 s limit. Google now reroutes
+    `gemini-3.5-flash` to `gemini-3.6-flash`; on the free tier that model took 10 to 35 s for
+    one draft (thinking level did not matter: 35 s with no thinking tokens), sometimes answered
+    503, and allows 20 requests per day. `gemini-3.5-flash-lite` (free tier too) took 1.1 to
+    2.2 s in four calls with a comparable draft, so it is the new default. The hosted
+    demo names its model in `render.yaml`, which Render syncs by itself, so that value changes
+    in a separate step. The time limits stay as they were. The New item page now says when the AI is
+    slow (after 8 s), keeps what was typed after an error, and lets the seller write the English
+    listing and the buyer note without any model call (`note` on the two prepare routes;
+    `generated_by.provider` is then `seller`). A line next to the free-text fields says which
+    models read the text and that Google may use what Gemini's free tier receives.

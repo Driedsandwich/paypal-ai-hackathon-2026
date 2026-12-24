@@ -144,8 +144,10 @@ export class Agent {
     };
   }
 
-  private async buyerMessage(listing: ListingForSale) {
+  /** The buyer note: the seller's own words when given (no model call), otherwise written by the AI. */
+  private async buyerMessage(listing: ListingForSale, ownNote?: string): Promise<{ value: { note: string }; provider: string; model?: string; fallbackFrom?: { provider: string; model?: string; reason: string } }> {
     const totals = listingTotals(listing); // throws MoneyError if invalid (price or shipping)
+    if (ownNote) return { value: { note: ownNote }, provider: "seller" };
     const currency = totals.currency_code;
     const money = (value: string) => ({ currency_code: currency, value });
     // With shipping, the note writer gets the item price, the shipping and the total (pass 5).
@@ -164,8 +166,8 @@ export class Agent {
   }
 
   /** Task 2 (invoice path): invoice draft + notification for seller approval. Nothing is sent here. */
-  async prepareInvoice(listing: ListingForSale, buyer: Buyer, marker?: string, titleJa?: string): Promise<PreparedBilling<CreateAndSendInvoicePayload>> {
-    const { value, provider, model, fallbackFrom } = await this.buyerMessage(listing);
+  async prepareInvoice(listing: ListingForSale, buyer: Buyer, marker?: string, titleJa?: string, ownNote?: string): Promise<PreparedBilling<CreateAndSendInvoicePayload>> {
+    const { value, provider, model, fallbackFrom } = await this.buyerMessage(listing, ownNote);
     const payload = buildInvoicePayload(listing, buyer.alias, value, this.config.sellerBusinessName, marker, titleJa);
     return {
       payload,
@@ -175,8 +177,8 @@ export class Agent {
   }
 
   /** Task 2 (order path, spec 3.5): Orders v2 payment link for seller approval. */
-  async preparePaymentLink(listing: ListingForSale, buyer: Buyer, marker?: string): Promise<PreparedBilling<CreatePaymentLinkPayload>> {
-    const { value, provider, model, fallbackFrom } = await this.buyerMessage(listing);
+  async preparePaymentLink(listing: ListingForSale, buyer: Buyer, marker?: string, ownNote?: string): Promise<PreparedBilling<CreatePaymentLinkPayload>> {
+    const { value, provider, model, fallbackFrom } = await this.buyerMessage(listing, ownNote);
     const payload = buildOrderPayload(listing, buyer.alias, this.config, marker);
     return { payload, buyer_message: value, generated_by: { provider, ...(model ? { model } : {}), ...(fallbackFrom ? { fallback_from: fallbackFrom } : {}) } };
   }
