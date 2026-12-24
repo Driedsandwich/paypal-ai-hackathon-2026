@@ -147,6 +147,8 @@ export function providerLabel(provider: string | undefined): string {
       return "OpenAI";
     case "fake":
       return "Offline AI";
+    case "seller":
+      return "You";
     default:
       return provider ?? "AI";
   }

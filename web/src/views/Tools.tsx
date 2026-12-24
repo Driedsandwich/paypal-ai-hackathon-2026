@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type GeneratedBy, type Proposal } from "../api";
 import type { ViewProps } from "../App";
-import { DecisionButtons, ErrorBox, KIND_LABEL, ModelChip, useAction } from "../components";
+import { AiPrivacyNote, DecisionButtons, ErrorBox, KIND_LABEL, ModelChip, useAction } from "../components";
 
 interface LoggedEvent {
   id: string;
@@ -60,6 +60,7 @@ export function ToolsView({ health, refresh }: ViewProps) {
             if (!send.busy && input.trim()) void send.run();
           }} />
         </label>
+        <AiPrivacyNote ai={health.ai} />
         <div className="decision">
           <button className="btn btn-primary" disabled={send.busy || !input.trim()} onClick={() => void send.run()}>{send.busy ? "Thinking…" : "Send"}</button>
         </div>

@@ -17,7 +17,8 @@ export type AiProviderName = (typeof AI_PROVIDERS)[number];
 /** Default model per provider; AI_MODEL overrides. */
 export const DEFAULT_MODELS: Record<Exclude<AiProviderName, "fake">, string> = {
   anthropic: "claude-opus-5-5",
-  google: "gemini-3.5-flash",
+  // Free tier, answers in a few seconds (DECISIONS 85: gemini-3.5-flash is now rerouted to a slower model).
+  google: "gemini-3.5-flash-lite",
   openai: "gpt-5.4-mini",
 };
 

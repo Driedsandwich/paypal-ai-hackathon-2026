@@ -286,6 +286,8 @@ const PrepareSchema = z.object({
   sale_id: z.string().max(20).optional(),
   country: z.string().refine(isCountry, "unknown country code").optional(),
   title_ja: z.string().max(200).optional(),
+  /** The seller's own note to the buyer. With it, no AI model is called. */
+  note: z.string().trim().min(1).max(1000).optional(),
 });
 
 /** The sale to bill: the caller's draft, or a new one. Updated with what is billed now. */
@@ -368,17 +370,17 @@ const ROUTES: Route[] = [
       const alias = requireBuyer(deps, body.buyer?.alias);
       deps.proposals.assertRoom(1, limitKey(ctx.address));
       deps.limits.checkProposals(ctx.session, limitKey(ctx.address));
-      ctx.startAi();
+      if (!body.note) ctx.startAi();
       const path = deps.settings.paymentPath;
       const sale = saleToBill(ctx, body, alias, path);
       const marker = saleMarker(sale.id, sale.country);
       if (path === "order") {
-        const prepared = await deps.agent.preparePaymentLink(body.listing, { alias }, marker);
+        const prepared = await deps.agent.preparePaymentLink(body.listing, { alias }, marker, body.note);
         const proposal = propose(ctx, "create_payment_link", `Create payment link for ${showMoney(body.listing.price)} for ${alias}: ${body.listing.title}`, prepared.payload, prepared.buyer_message.note, sale.id);
         deps.sales.note(sale, "Payment link prepared, awaiting your approval");
         return ok(res, { path: "order", sale_id: sale.id, proposal: publicProposal(ctx, proposal), buyer_message: prepared.buyer_message, generated_by: prepared.generated_by });
       }
-      const prepared = await deps.agent.prepareInvoice(body.listing, { alias }, marker, sale.titleJa);
+      const prepared = await deps.agent.prepareInvoice(body.listing, { alias }, marker, sale.titleJa, body.note);
       const proposal = propose(ctx, "create_and_send_invoice", `Send invoice for ${showMoney(body.listing.price)} to ${alias}: ${body.listing.title}`, prepared.payload, undefined, sale.id);
       deps.sales.note(sale, "Invoice prepared, awaiting your approval");
       ok(res, { path: "invoice", sale_id: sale.id, proposal: publicProposal(ctx, proposal), buyer_message: prepared.buyer_message, generated_by: prepared.generated_by });
@@ -394,9 +396,9 @@ const ROUTES: Route[] = [
       const alias = requireBuyer(deps, body.buyer?.alias);
       deps.proposals.assertRoom(1, limitKey(ctx.address));
       deps.limits.checkProposals(ctx.session, limitKey(ctx.address));
-      ctx.startAi();
+      if (!body.note) ctx.startAi();
       const sale = saleToBill(ctx, body, alias, "order");
-      const prepared = await deps.agent.preparePaymentLink(body.listing, { alias }, saleMarker(sale.id, sale.country));
+      const prepared = await deps.agent.preparePaymentLink(body.listing, { alias }, saleMarker(sale.id, sale.country), body.note);
       const proposal = propose(ctx, "create_payment_link", `Create payment link for ${showMoney(body.listing.price)} for ${alias}: ${body.listing.title}`, prepared.payload, prepared.buyer_message.note, sale.id);
       deps.sales.note(sale, "Payment link prepared, awaiting your approval");
       ok(res, { path: "order", sale_id: sale.id, proposal: publicProposal(ctx, proposal), buyer_message: prepared.buyer_message, generated_by: prepared.generated_by });
