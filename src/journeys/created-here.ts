@@ -63,7 +63,7 @@ function refused(what: string): HttpError {
   return new HttpError(
     403,
     "not_created_by_demo",
-    `Tracking can only be added to ${what} created by this demo (the shared sandbox account may hold others). Start the sale here with New item, or pick one of the journeys.`,
+    `Tracking can only be added to ${what} created by this demo (the PayPal account may hold others). Start the sale here with New item, or pick one of the journeys.`,
   );
 }
 

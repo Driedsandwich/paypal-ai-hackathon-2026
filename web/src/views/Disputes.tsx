@@ -74,7 +74,7 @@ export function DisputesView({ health, data, refresh, route }: ViewProps) {
     return (
       <div className="form-page">
         <header className="page-head"><h1 className="serif">Disputes</h1></header>
-        <p className="empty-note">PayPal is not configured on this server, so there are no disputes to show. Set the sandbox credentials, or run the offline demo (PAYPAL_OFFLINE_DEMO=true).</p>
+        <p className="empty-note">PayPal is not configured on this server, so there are no disputes to show. Set the PayPal credentials, or run the offline demo (PAYPAL_OFFLINE_DEMO=true).</p>
       </div>
     );
   }
@@ -93,7 +93,7 @@ export function DisputesView({ health, data, refresh, route }: ViewProps) {
           </label>
           <button className="btn btn-outline btn-small" type="submit" disabled={open.busy || !caseId.trim()}>{open.busy ? "Opening…" : "Open a case by ID"}</button>
         </form>
-        <p className="muted small open-case-hint">New sandbox cases can take a while to appear in PayPal's list. Paste the case ID from PayPal's Resolution Center to open it now.</p>
+        <p className="muted small open-case-hint">New cases can take a while to appear in PayPal's list. Paste the case ID from PayPal's Resolution Center to open it now.</p>
         <ErrorBox error={open.error} />
         <ErrorBox error={load.error} />
         {warnings.map((w) => <p key={w} className="warning" role="status"><Icon name="alert" size={16} /> {w}</p>)}
@@ -118,7 +118,7 @@ export function DisputesView({ health, data, refresh, route }: ViewProps) {
         </ol>
         {rows && rows.length === 0 && (
           <p className="empty-note">
-            No disputes. They appear here when a buyer opens one{health.paypal.offline ? " (use Simulate dispute on a paid journey)" : " (in the sandbox: Resolution Center of the buyer account). A new case can take several minutes to show up in PayPal's list; open it by its case ID above to see it at once"}.
+            No disputes. They appear here when a buyer opens one{health.paypal.offline ? " (use Simulate dispute on a paid journey)" : `${health.paypal.env === "sandbox" ? " (in the sandbox: Resolution Center of the buyer account)" : ""}. A new case can take several minutes to show up in PayPal's list; open it by its case ID above to see it at once`}.
           </p>
         )}
       </section>

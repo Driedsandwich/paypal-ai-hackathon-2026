@@ -2,7 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadSettings } from "../src/config.js";
-import { createOkuriMcpServer, type OkuriMcpOptions } from "../src/mcp/server.js";
+import { openOkuriMcpServer, type OkuriMcpOptions } from "../src/mcp/server.js";
 import { startApp } from "./helpers/http.js";
 
 // Okuri is started the way the offline demo runs (PAYPAL_OFFLINE_DEMO): every session gets a
@@ -22,7 +22,7 @@ async function okuri() {
 
 /** An MCP client connected to a new Okuri MCP server in this process. */
 async function connect(base: string, options: OkuriMcpOptions = {}) {
-  const server = createOkuriMcpServer({ baseUrl: base, ...options });
+  const server = await openOkuriMcpServer({ baseUrl: base, ...options });
   const client = new Client({ name: "okuri-test", version: "0.0.0" });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(a), client.connect(b)]);
@@ -62,7 +62,7 @@ describe("tool list", () => {
       const t = tools.find((x) => x.name === name)!;
       expect(t.annotations).toMatchObject({ destructiveHint: true, readOnlyHint: false, idempotentHint: false, openWorldHint: true });
     }
-    expect(tools.find((t) => t.name === "okuri_approve_proposal")!.description).toContain("Sends the proposal's exact payload to PayPal (sandbox). Only call after the seller has reviewed the proposal and explicitly said to approve it.");
+    expect(tools.find((t) => t.name === "okuri_approve_proposal")!.description).toContain("Sends the proposal's exact payload to the in-memory PayPal simulation (nothing leaves the Okuri server). Only call after the seller has reviewed the proposal and explicitly said to approve it.");
   });
 
   it("rejects an approve call when the tool is not offered", async () => {
@@ -98,7 +98,8 @@ describe("reading", () => {
     await Promise.all([tool(client, "okuri_list_journeys"), tool(client, "okuri_list_proposals")]);
     await tool(client, "okuri_health");
     expect(seen.filter((s) => s === "GET /")).toHaveLength(1);
-    expect(seen[0]).toBe("GET /");
+    // The first call only asks which PayPal environment this is; it needs no session.
+    expect(seen.slice(0, 2)).toEqual(["GET /api/health", "GET /"]);
     expect(seen).toContain("GET /api/journeys");
   });
 

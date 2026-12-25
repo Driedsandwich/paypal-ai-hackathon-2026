@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { api, providerLabel, type Health, type JourneysData } from "./api";
 import { ErrorBox, Icon, LoadBoundary, Seal } from "./components";
+import { paypalChip, paypalNotice } from "./paypal-env";
 import { ApprovalsView } from "./views/Approvals";
 import { DisputesView } from "./views/Disputes";
 import { JourneysView } from "./views/Journeys";
@@ -58,26 +59,33 @@ export function App() {
   const [dataError, setDataError] = useState<unknown>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
+  // Read again and again: the server may be restarted with another PayPal setting while the page is open.
+  const readHealth = useCallback(() => {
+    api.get<Health>("/api/health").then((h) => { setHealth(h); setError(null); }, setError);
+  }, []);
   const refresh = useCallback(async () => {
+    readHealth();
     try {
       setData(await api.get<JourneysData>("/api/journeys"));
       setDataError(null);
     } catch (e) {
       setDataError(e);
     }
-  }, []);
+  }, [readHealth]);
   useEffect(() => {
-    api.get<Health>("/api/health").then(setHealth, setError);
     void refresh();
-  }, [refresh]);
+    window.addEventListener("focus", readHealth);
+    return () => window.removeEventListener("focus", readHealth);
+  }, [refresh, readHealth]);
   useEffect(() => {
     const onHash = () => {
+      readHealth();
       setRoute(parseHash());
       setMenuOpen(false);
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
-  }, []);
+  }, [readHealth]);
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
@@ -85,7 +93,8 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [menuOpen]);
 
-  if (error) return <div className="page"><ErrorBox error={error} /></div>;
+  // A failed later read keeps the page (and what is typed in it).
+  if (error && !health) return <div className="page"><ErrorBox error={error} /></div>;
   if (!health) return <div className="page loading" aria-busy="true">Loading…</div>;
 
   const pending = data?.pending_count ?? 0;
@@ -93,7 +102,7 @@ export function App() {
   const chips = (
     <>
       <span className="chip" title={health.paypal.offline ? "PayPal is simulated in memory (offline demo)" : health.paypal.configured ? `PayPal ${health.paypal.env}` : "PayPal is not configured"}>
-        {health.paypal.configured ? `PayPal ${health.paypal.env === "live" ? "live" : "sandbox"}` : "PayPal not connected"}
+        {paypalChip(health.paypal)}
         {health.paypal.offline && <span className="chip-sub"> · offline</span>}
       </span>
       <span className="chip" title={aiTitle}>
@@ -137,7 +146,7 @@ export function App() {
       )}
       <details className="notice-mobile">
         <summary>
-          <Icon name="alert" size={16} /> Demo mode{health.paypal.offline ? " · offline: PayPal is simulated" : " · PayPal sandbox, no real money"}{health.ai.provider === "fake" ? " · offline AI" : ""} · nothing is sent until you approve · start with + New item
+          <Icon name="alert" size={16} /> {health.paypal.env === "sandbox" || !health.paypal.configured ? "Demo mode · " : ""}{paypalNotice(health.paypal)}{health.ai.provider === "fake" ? " · offline AI" : ""} · nothing is sent until you approve · start with + New item
           {health.banner.length > 0 && <span className="muted"> (details)</span>}
         </summary>
         <p>{health.demo.notice}</p>
@@ -167,7 +176,7 @@ export function App() {
         {route.view === "tools" && <ToolsView {...props} />}
       </main>
       <footer className="foot">
-        <span>Okuri · an AI export desk with PayPal (sandbox). AI: {providerLabel(health.ai.provider)}{health.ai.model ? ` (${health.ai.model})` : ""}.</span>
+        <span>Okuri · an AI export desk. {paypalChip(health.paypal)}{health.paypal.offline ? " (simulated)" : ""}. AI: {providerLabel(health.ai.provider)}{health.ai.model ? ` (${health.ai.model})` : ""}.</span>
         <a href="#tools">Ask Okuri, webhook events, seed data</a>
         <span className="muted">
           Limits: {health.limits.usedToday}/{health.limits.dailyCap} model calls today · {health.demoLimits.paypalWritesToday}/{health.demoLimits.paypalDailyWriteCap} PayPal actions today

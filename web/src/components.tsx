@@ -201,7 +201,7 @@ export function consequence(p: Proposal, j?: Journey): string {
     case "accept_dispute_claim":
       return "Accepts the claim: PayPal refunds the buyer.";
     case "seed_demo_data":
-      return "Creates the sample invoices or payment links in the PayPal sandbox.";
+      return "Creates the sample invoices or payment links at PayPal.";
     default:
       return "Runs this action at PayPal.";
   }

@@ -71,6 +71,10 @@ export interface ApiDeps {
 
 /** Shown in the UI header: what a visitor can and cannot do on the public demo. */
 export const DEMO_NOTICE = "Demo mode: you act as the seller of a shared PayPal sandbox account.";
+export const LIVE_NOTICE = "You act as the seller of this server's live PayPal account. Approved actions reach real people and move real money.";
+
+/** True when approved actions are real: PAYPAL_ENV=live and no simulation in front of it. */
+const isLive = (deps: ApiDeps): boolean => !deps.offline && deps.paypalConfig?.env === "live";
 
 const MAX_API_BODY = 64 * 1024;
 const UNPAID = new Set(["SENT", "UNPAID", "PARTIALLY_PAID"]);
@@ -183,7 +187,7 @@ function knownDisputeRow(deps: ApiDeps, v: DisputeView) {
 /** Resolves a buyer alias, or explains which aliases exist. */
 function requireBuyer(deps: ApiDeps, alias: string | undefined): string {
   if (deps.buyers.size === 0) {
-    throw new HttpError(409, "no_demo_buyers", "No demo buyers are configured. Set DEMO_BUYER_EMAILS (sandbox personal account emails, comma-separated) to send invoices or payment links.");
+    throw new HttpError(409, "no_demo_buyers", "No demo buyers are configured. Set DEMO_BUYER_EMAILS (the buyers' PayPal emails, comma-separated) to send invoices or payment links.");
   }
   const buyer = alias ? deps.buyers.resolve(alias) : undefined;
   if (!buyer) throw new HttpError(400, "unknown_buyer", `Choose one of the demo buyers: ${deps.buyers.aliases.join(", ")}`, { buyers: deps.buyers.aliases });
@@ -202,7 +206,7 @@ interface Route {
 
 function requirePayPal(ctx: Ctx): PayPalApi {
   if (!ctx.paypal) {
-    throw new HttpError(503, "paypal_not_configured", "PayPal is not configured on this server. Set PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET (sandbox) to use this feature.");
+    throw new HttpError(503, "paypal_not_configured", "PayPal is not configured on this server. Set PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET to use this feature.");
   }
   return ctx.paypal;
 }
@@ -215,7 +219,8 @@ function requireOffline(ctx: Ctx): OfflinePayPal {
 function bannerMessages(deps: ApiDeps): string[] {
   const out: string[] = [];
   if (deps.offline) out.push("Offline demo: PayPal is simulated in memory for your browser only. Nothing is sent to PayPal or to anyone. Use the Simulate buttons to act as the buyer.");
-  else if (!deps.paypal) out.push("PayPal is not configured: invoices, shipments and disputes are disabled. Set PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET (sandbox) and restart.");
+  else if (!deps.paypal) out.push("PayPal is not configured: invoices, shipments and disputes are disabled. Set PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET and restart.");
+  if (isLive(deps)) out.push("PAYPAL_ENV is live: approved actions move real money.");
   if (deps.aiWarnings?.primary) out.push(`AI is not configured: ${deps.aiWarnings.primary} Set the key and restart.`);
   else if (deps.ai.name === "fake") out.push("AI runs in offline demo mode (AI_PROVIDER=fake): answers are rule-based, not from a real model.");
   if (deps.paypal && !deps.paypalConfig?.webhookId) out.push("PAYPAL_WEBHOOK_ID is not set: webhook events cannot be verified, so the event log stays empty.");
@@ -260,7 +265,7 @@ export function healthData(deps: ApiDeps) {
       invalidPerIp: deps.settings.aiInvalidRateLimitPerIp,
       countsModelCalls: true,
     },
-    demo: { notice: DEMO_NOTICE, buyerEmailsConfigured: deps.buyers.size, buyers: deps.buyers.publicList() },
+    demo: { notice: isLive(deps) ? LIVE_NOTICE : DEMO_NOTICE, buyerEmailsConfigured: deps.buyers.size, buyers: deps.buyers.publicList() },
     // AG Studio runs in the browser, so its licence key has to reach the browser (like AG Grid keys).
     agStudio: { licensed: deps.settings.agStudioLicensed, ...(deps.settings.agStudioLicenseKey ? { licenseKey: deps.settings.agStudioLicenseKey } : {}) },
     banner: bannerMessages(deps),
@@ -550,7 +555,7 @@ const ROUTES: Route[] = [
         d = await readAndRegister(discoveryDeps(deps), paypal, id, "by_id");
       } catch (err) {
         if (err instanceof PayPalApiError && (err.status === 404 || err.status === 403)) {
-          throw new HttpError(404, "dispute_not_found", `PayPal has no case ${id} for this demo's sandbox seller account. Check the ID: it has to be a case opened against a payment to this seller.`, {
+          throw new HttpError(404, "dispute_not_found", `PayPal has no case ${id} for this server's seller account. Check the ID: it has to be a case opened against a payment to this seller.`, {
             paypal: { status: err.status, ...(err.errorName ? { name: err.errorName } : {}), ...(err.debugId ? { debugId: err.debugId } : {}) },
           });
         }
@@ -722,14 +727,14 @@ const ROUTES: Route[] = [
       if (s.paymentPath === "invoice") {
         payload = {
           invoices: listings.map((l, i) =>
-            buildInvoicePayload(l, deps.buyers.at(i).alias, { note: `Demo invoice for "${l.title}". Pay securely with PayPal (sandbox).` }, s.sellerBusinessName, markerOf(i), DEMO_ITEMS[i]!.item.title_ja),
+            buildInvoicePayload(l, deps.buyers.at(i).alias, { note: `Demo invoice for "${l.title}". Pay securely with PayPal${isLive(deps) ? "" : " (sandbox)"}.` }, s.sellerBusinessName, markerOf(i), DEMO_ITEMS[i]!.item.title_ja),
           ),
         };
       } else {
         payload = { orders: listings.map((l, i) => buildOrderPayload(l, deps.buyers.at(i).alias, { publicBaseUrl: s.publicBaseUrl, ...(s.sellerBusinessName ? { sellerBusinessName: s.sellerBusinessName } : {}) }, markerOf(i))) };
       }
       const count = (payload.invoices ?? payload.orders ?? []).length;
-      ok(res, { proposal: publicProposal(ctx, propose(ctx, "seed_demo_data", `Seed ${count} sample ${s.paymentPath === "invoice" ? "invoices" : "payment links"} for the demo buyers in the PayPal sandbox`, payload)) }, 201);
+      ok(res, { proposal: publicProposal(ctx, propose(ctx, "seed_demo_data", `Seed ${count} sample ${s.paymentPath === "invoice" ? "invoices" : "payment links"} for the demo buyers in ${isLive(deps) ? "the live PayPal account" : "the PayPal sandbox"}`, payload)) }, 201);
     },
   },
   {
