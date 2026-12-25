@@ -603,3 +603,13 @@ approve, PayPal sent the invoice).
     listing and the buyer note without any model call (`note` on the two prepare routes;
     `generated_by.provider` is then `seller`). A line next to the free-text fields says which
     models read the text and that Google may use what Gemini's free tier receives.
+86. **What is said about real money follows the PayPal environment (2026-12-25).**
+    `PAYPAL_ENV=live` could be chosen, but the MCP instructions, the web UI and some API texts
+    always said "sandbox" and "no real money", and the MCP approve tool was offered by default.
+    The MCP server now asks `/api/health` before it answers its client (10 s at most, then once
+    more in the background), on every `okuri_health` call and right before each approval.
+    Decision: every answer it does not understand counts as "may be real", and on live or
+    unknown the approve and reject tools need `OKURI_MCP_ALLOW_APPROVE=live`; a value it does
+    not know (`false`, `off`) now removes them instead of keeping them. The sandbox and the
+    simulation work as before. Tests: `test/paypal-environment.test.ts` (fake PayPal client;
+    live PayPal was never called).

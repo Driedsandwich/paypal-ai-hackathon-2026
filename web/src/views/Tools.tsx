@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, type GeneratedBy, type Proposal } from "../api";
 import type { ViewProps } from "../App";
 import { AiPrivacyNote, DecisionButtons, ErrorBox, KIND_LABEL, ModelChip, useAction } from "../components";
+import { paypalPlace } from "../paypal-env";
 
 interface LoggedEvent {
   id: string;
@@ -11,7 +12,7 @@ interface LoggedEvent {
   summary: string;
 }
 
-/** Secondary tools: free chat with the agent, the webhook log and the sandbox seed. */
+/** Secondary tools: free chat with the agent, the webhook log and the sample data. */
 export function ToolsView({ health, refresh }: ViewProps) {
   const [events, setEvents] = useState<LoggedEvent[]>([]);
   const [messages, setMessages] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
@@ -87,7 +88,7 @@ export function ToolsView({ health, refresh }: ViewProps) {
       {health.paypal.configured && !health.paypal.offline && (
         <section className="sheet" aria-label="Seed demo data">
           <h2 className="h3">Seed demo data</h2>
-          <p className="muted small">Proposes four sample {health.paymentPath === "invoice" ? "invoices" : "payment links"} for the demo buyers in the PayPal sandbox; each becomes a journey after you approve.</p>
+          <p className="muted small">Proposes four sample {health.paymentPath === "invoice" ? "invoices" : "payment links"} for the demo buyers in {paypalPlace(health.paypal)}; each becomes a journey after you approve.</p>
           <div className="decision"><button className="btn btn-outline" disabled={seed.busy || health.demo.buyers.length === 0} onClick={() => void seed.run()}>Prepare seed (needs approval)</button></div>
           <ErrorBox error={seed.error} />
         </section>

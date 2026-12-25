@@ -101,7 +101,7 @@ export function NewItemView({ health, refresh }: ViewProps) {
       <h3 className="h3">Bill the buyer with PayPal ({health.paymentPath === "invoice" ? "invoice" : "payment link"})</h3>
       <div className="field-row">
         <label className="field">
-          <span>Buyer (sandbox demo buyer)</span>
+          <span>Buyer (from the server's buyer list)</span>
           <select value={buyer} onChange={(e) => setBuyer(e.target.value)}>
             {health.demo.buyers.length === 0 && <option value="">No demo buyers configured (DEMO_BUYER_EMAILS)</option>}
             {health.demo.buyers.map((b) => <option key={b.alias} value={b.alias}>{b.alias}</option>)}

@@ -17,7 +17,9 @@ cockpit where an AI agent does the paperwork and PayPal moves the money. The sel
 item in Japanese. The agent drafts the English listing and a USD price, prepares a PayPal
 invoice, records the tracking number with PayPal after shipping, and, when a buyer opens a
 dispute, builds an evidence pack and drafts an English reply. **Nothing reaches a buyer or
-PayPal until the seller clicks Approve**, and the server enforces that.
+PayPal until a proposal is approved**, and the server enforces that. In the app the seller
+clicks Approve; an AI agent connected over [MCP](#use-okuri-from-an-ai-agent-mcp) can also
+approve, but by default only while the PayPal account is known to be the sandbox or a simulation.
 
 - **Main flow:** New item (Japanese) → AI listing + price estimate + customs line → invoice
   proposal → seller approves → PayPal sends the invoice → buyer pays (webhook) → seller adds
@@ -100,8 +102,9 @@ delivery* buttons in place of the buyer. Nothing reaches PayPal; the header says
 
 ## Built during the submission period
 
-The submission period runs from 2026-10-01 to 2026-11-12 12:00 PT. Everything in this
-repository was created during that period. Dated log of the work (newest last):
+The submission period ran from 2026-10-01 to 2026-11-12 12:00 PT. The entry was created during
+that period; the later fixes are listed under [After the submission](#after-the-submission).
+Dated log of the work (newest last):
 
 | Date (UTC) | Work |
 | --- | --- |
@@ -118,6 +121,13 @@ repository was created during that period. Dated log of the work (newest last):
 | 2026-11-06 | MCP server (`src/mcp/server.ts`, `npm run mcp`): lets other AI agents use Okuri's JSON API as tools over stdio; writes stay proposals, approve and reject tools offered with `destructiveHint` so the client asks the person each time (`OKURI_MCP_ALLOW_APPROVE=0` removes them); `test/mcp.test.ts`; the server side is unchanged. |
 | 2026-11-06 | Disputes after a restart: PayPal's sandbox list names only the buyer's transaction, so listed cases are read by id (a few per page load) and link to their journeys again; seller ids from a read by id are no longer overwritten by the list (decision 84). |
 
+### After the submission
+
+| Date (UTC) | Work |
+| --- | --- |
+| 2026-12-23 to 2026-12-24 | Fixes: input handling and small UI errors with tests; AI drafts that ran out of time, and a way to write a listing by hand without AI; the hosted demo's fallback model. |
+| 2026-12-25 | What the MCP server, the web UI and the API say about real money follows the PayPal environment (it was fixed to "sandbox"). The MCP approve and reject tools are no longer offered on live PayPal, or when the environment cannot be read, unless `OKURI_MCP_ALLOW_APPROVE=live`. |
+
 ## Setup
 
 Requirements: Node.js 20.19+ or 22.12+ (22 recommended), npm, and a free PayPal developer
@@ -125,7 +135,7 @@ account (sandbox REST app with a client ID and secret). For a real AI model, an 
 Anthropic, Google AI (Gemini) or OpenAI. Without any keys the app still runs offline.
 
 ```sh
-git clone <this-repo-url>
+git clone https://github.com/Driedsandwich/paypal-ai-hackathon-2026.git
 cd paypal-ai-hackathon-2026
 npm ci
 cp .env.example .env   # then fill in the values (see below)
@@ -261,11 +271,21 @@ an evidence pack for one (`okuri_build_evidence_pack`), read the proposals
   create proposals; nothing reaches PayPal until a proposal is approved.
 - The approval gate is the same for people and agents: the stored payload runs exactly as shown,
   in the session that created it. An agent cannot change a payload when it approves.
-- `okuri_approve_proposal` and `okuri_reject_proposal` are offered so an agent can carry a sale
-  end to end, and they are marked `destructiveHint: true`: clients that honor MCP hints (Claude
+- With the PayPal sandbox or the simulation, `okuri_approve_proposal` and
+  `okuri_reject_proposal` are offered so an agent can carry a sale end to end. They are marked `destructiveHint: true`: clients that honor MCP hints (Claude
   Desktop, Claude Code) ask the person before each call. Set `OKURI_MCP_ALLOW_APPROVE=0` to
   remove them; then the agent prepares and the seller approves in the web UI.
-- It is the PayPal sandbox (or the in-memory simulation): no real money moves.
+- **Real money.** The hosted demo uses the PayPal sandbox, where no real money moves. An Okuri
+  with `PAYPAL_ENV=live` moves real money. The MCP server asks the Okuri it is connected to
+  which one it is, at the start and again right before each approval, and its texts say what it
+  found. On live PayPal, or when it cannot tell (for example while the free instance is still
+  waking up), the approve and reject tools are not offered; `OKURI_MCP_ALLOW_APPROVE=live`
+  offers them anyway. Without a PayPal connection they are never offered. The server asks once
+  more by itself after a start that could not tell; later, calling `okuri_health` brings the tools
+  back once the answer is sandbox. When the environment turns from sandbox to live or unknown, the
+  tools disappear; with `OKURI_MCP_ALLOW_APPROVE=live` they stay, but after the change
+  each proposal is refused once, with the reason, before it can be approved. If the tools do not
+  come back in your client, reconnect the server there. An approval cancelled before it was sent is not sent.
 
 **Set up.** Build once, then point the client at `dist/mcp/server.js` (use your own absolute path):
 
@@ -297,15 +317,16 @@ claude mcp add okuri --env OKURI_URL=https://okuri.onrender.com -- node /path/to
 | --- | --- |
 | `OKURI_URL` | The Okuri to use. Default `https://okuri.onrender.com`. The free instance can take about a minute to wake up; calls wait up to 120 seconds. |
 | `OKURI_SESSION` | Optional. The value of the `okuri_sid` cookie of a browser session. Without it the server takes a new demo session from the site on the first call. |
-| `OKURI_MCP_ALLOW_APPROVE` | `0` removes the approve and reject tools. Default: offered (marked destructive). |
+| `OKURI_MCP_ALLOW_APPROVE` | Unset, `1` or `true`: the approve and reject tools (marked destructive) are offered with the sandbox and the simulation only. `live`: also on live PayPal and when the environment is unknown. `0` or anything else: never. |
 
 **Work in the browser's session.** Each visitor has a private demo session, so an agent starting
-fresh sees its own seeded sales. To let the agent work on the same sales as the browser: open
+fresh sees only the invoices on the shared sandbox account (in the offline demo, its own
+seeded sales), not your drafts. To let the agent work on the same sales as the browser: open
 the demo, open the browser's developer tools, copy the value of the `okuri_sid` cookie
 (Application or Storage tab, Cookies) into `OKURI_SESSION`, and restart the client. The
 proposals the agent makes then appear in the browser's **Approvals** page, where the seller
 reviews and approves them. Treat the value like a password for that session; it can approve
-that session's proposals (sandbox only).
+that session's proposals (on a live Okuri, with real money).
 
 ## Test
 
@@ -323,7 +344,7 @@ See `.env.example`. Never commit `.env`. All are optional.
 | --- | --- |
 | `PAYPAL_CLIENT_ID` | Client ID of your PayPal REST app (developer dashboard). |
 | `PAYPAL_CLIENT_SECRET` | Secret of that app. |
-| `PAYPAL_ENV` | `sandbox` (default) or `live`. Selects `https://api-m.sandbox.paypal.com` or `https://api-m.paypal.com`. |
+| `PAYPAL_ENV` | `sandbox` (default) or `live`. Selects `https://api-m.sandbox.paypal.com` or `https://api-m.paypal.com`. With `live`, approved actions move real money; Okuri was built and tested with the sandbox only. |
 | `PAYPAL_WEBHOOK_ID` | ID of the webhook registered for the app; required to verify webhook signatures. |
 | `PAYMENT_PATH` | `invoice` (default, Invoicing v2) or `order` (Orders v2 payment links). |
 | `AI_PROVIDER` | `anthropic`, `google`, `openai` or `fake`. Empty means `fake` (offline, rule-based). |
@@ -352,7 +373,7 @@ See `.env.example`. Never commit `.env`. All are optional.
 | `FX_JPY_PER_USD` | Exchange rate for price estimates (default 150). |
 | `SELLER_BUSINESS_NAME` | Seller name on invoices and the PayPal checkout page. |
 | `PUBLIC_BASE_URL` | Public URL of the app, for PayPal return/cancel URLs (default `http://localhost:PORT`). |
-| `DEMO_BUYER_EMAILS` | Sandbox buyer (personal) account emails, comma-separated. They are the **only** recipients invoices and payment links can go to; the UI and API show them as *Demo buyer 1, 2, …* and the address is added only at execution. |
+| `DEMO_BUYER_EMAILS` | The buyers' PayPal emails, comma-separated (with the sandbox: its personal accounts). They are the **only** recipients invoices and payment links can go to; the UI and API show them as *Demo buyer 1, 2, …* and the address is added only at execution. |
 | `TRUST_PROXY_HOPS` | Number of trusted proxies in front of the app (default 0 = use the socket address). With N > 0 the client address is the N-th `X-Forwarded-For` entry from the right, validated as an IP (falls back to the socket address). Behind a single platform proxy such as Render, set 1. |
 | `AG_STUDIO_LICENSE` | AG Studio licence key for the Insights dashboard. Empty runs AG Studio as a trial (a console message and a short "For Trial Use Only" watermark). The key is sent to the browser (AG Studio is a browser component). |
 | `PAYPAL_OFFLINE_DEMO` | `true` = simulate PayPal in memory, a private world per browser; nothing reaches PayPal. For keyless demos and screenshots. Wins over the PayPal credentials. Default `false`. |
@@ -418,7 +439,8 @@ Every model answer must be JSON matching a schema (validated with zod, one retry
 seller approves every action that reaches PayPal or a buyer. AI routes have a per-address
 rate limit (counted after input validation), a separate limit for invalid requests, a daily
 budget of model calls (each chat tool step and each retry counts) and an output-token cap
-per call, with a clear message when a limit is hit. Model calls are aborted after 45 seconds.
+per call, with a clear message when a limit is hit. Model calls are aborted after 45 seconds
+(30 for the fallback).
 
 ## AI tools used
 

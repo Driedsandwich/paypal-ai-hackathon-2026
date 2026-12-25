@@ -65,7 +65,7 @@ export function describeExecutionError(err: unknown, log: (msg: string) => void 
   if (err instanceof PayPalApiError) return { message: "PayPal could not complete the request", paypal: err.toSafeJSON() };
   if (err instanceof PayPalTimeoutError) {
     return err.write
-      ? { message: `${err.message}. The action may or may not have happened: check the PayPal sandbox before preparing it again.`, needsCheck: true }
+      ? { message: `${err.message}. The action may or may not have happened: check your PayPal account before preparing it again.`, needsCheck: true }
       : { message: `${err.message}. Nothing was changed at PayPal; you can try again.` };
   }
   if (err instanceof ProposalObsoleteError || err instanceof ProposalPolicyError || err instanceof MoneyError) return { message: err.message };
@@ -225,12 +225,12 @@ export function createApp(options: AppOptions = {}): Server {
   return server;
 }
 
-/** Reads live sandbox state once at startup so problems with credentials show up in the log. */
+/** Reads the PayPal account once at startup so problems with credentials show up in the log. */
 async function warmUp(deps: ApiDeps, log: (msg: string) => void): Promise<void> {
   if (!deps.paypal) return;
   try {
     const [invoices, disputes] = await Promise.all([deps.paypal.listInvoices({ page_size: 20, total_required: true }), deps.paypal.listDisputes({ page_size: 20 })]);
-    log(`PayPal sandbox: ${invoices.total_items ?? invoices.items?.length ?? 0} invoices, ${disputes.items?.length ?? 0} recent disputes`);
+    log(`PayPal ${deps.paypalConfig?.env ?? "(environment unknown)"}: ${invoices.total_items ?? invoices.items?.length ?? 0} invoices, ${disputes.items?.length ?? 0} recent disputes`);
   } catch (err) {
     log(`PayPal warm-up failed: ${err instanceof PayPalApiError ? `${err.status} debug_id=${err.debugId ?? "-"}` : String(err)}`);
   }
